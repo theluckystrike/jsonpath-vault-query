@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI } from './pro';
 import type QueryPlugin from './main';
 import { helloSettingItems } from './hello/settings';
@@ -24,7 +24,7 @@ export class QuerySettingTab extends PluginSettingTab {
 	}
 
 	productSettingDefinitions(): SettingDefinitionItem[] {
-		return [...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
+		return [{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'jsonpath-vault-query', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
 		{ name: 'Saved queries', desc: 'Save file and expression pairs in the query view. Up to 100 names are kept in local plugin settings.' }];
 	}
 }
