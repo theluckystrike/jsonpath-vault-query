@@ -24,14 +24,18 @@ function parseRecord(text: string): unknown {
 	return value;
 }
 export function parseInput(text: string, path: string): unknown {
+	if (typeof text !== 'string') throw new Error('Input must be text.');
+	if (typeof path !== 'string') throw new Error('Choose a JSON or JSONL file.');
+	const normalizedPath = path.trim();
 	if (text.startsWith('\uFEFF')) text = text.slice(1);
 	if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new Error('Input exceeds 5 MiB.');
-	if (!/\.(json|jsonl)$/i.test(path)) throw new Error('Choose a JSON or JSONL file.');
-	if (/\.jsonl$/i.test(path)) {
+	if (!/\.(json|jsonl)$/i.test(normalizedPath)) throw new Error('Choose a JSON or JSONL file.');
+	if (/\.jsonl$/i.test(normalizedPath)) {
 		const records: unknown[] = [];
-		const lines = text.split(/\r?\n/);
+		const lines = text.split(/\r\n|\r|\n/);
 		for (let i = 0;i < lines.length;i++) {
-			const line = lines[i]!;
+			const rawLine = lines[i]!;
+			const line = rawLine.startsWith('\uFEFF') ? rawLine.slice(1) : rawLine;
 			if (!line.trim()) continue;
 			try { records.push(parseRecord(line)); }
 			catch (e) { throw new Error(`JSONL line ${i + 1}: ${errorText(e)}`); }
@@ -43,7 +47,7 @@ export function parseInput(text: string, path: string): unknown {
 }
 export function errorText(e: unknown): string { return e instanceof Error ? e.message : String(e); }
 export function validateExpression(expression: string): void {
-	if (!expression.trim()) throw new Error('Enter a JMESPath expression.');
+	if (typeof expression !== 'string' || !expression.trim()) throw new Error('Enter a JMESPath expression.');
 	if (expression.length > 10_000) throw new Error('Expression exceeds 10,000 characters.');
 	compile(expression);
 }
@@ -61,9 +65,15 @@ export function tableResult(value: unknown): Table | null {
 	return { columns: [...keys].slice(0, MAX_COLUMNS), rows: rows.slice(0, MAX_ROWS), total: rows.length, omittedColumns: Math.max(0, keys.size - MAX_COLUMNS) };
 }
 export function cellText(value: unknown): string {
-	return value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
+	if (value === undefined) return '';
+	if (typeof value === 'string') return value;
+	if (typeof value === 'number' && !Number.isFinite(value)) return String(value);
+	if (typeof value === 'symbol' || typeof value === 'bigint') return value.toString();
+	const serialized = JSON.stringify(value);
+	return typeof serialized === 'string' ? serialized : '';
 }
 export function combineResults(results: unknown[]): unknown[] {
+	if (!Array.isArray(results)) return [];
 	return results.flatMap((v) => Array.isArray(v) ? v as unknown[] : [v]);
 }
 export function report(value: unknown, kind: 'csv' | 'md'): string {

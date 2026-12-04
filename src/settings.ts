@@ -8,13 +8,20 @@ export interface QuerySettings { saved: SavedQuery[] }
 export const DEFAULT_SETTINGS: QuerySettings = { saved: [] };
 export function normalizeSettings(value: unknown): QuerySettings {
 	const s = value !== null && typeof value === 'object' ? (value as Partial<QuerySettings>).saved : [];
-	return {
-		saved: Array.isArray(s) ? s.filter((q: unknown): q is SavedQuery => {
-			if (q === null || typeof q !== 'object') return false;
-			const v = q as Partial<SavedQuery>;
-			return typeof v.name === 'string' && !!v.name.trim() && typeof v.path === 'string' && typeof v.expression === 'string';
-		}).slice(0, 100) : []
-	};
+	if (!Array.isArray(s)) return { saved: [] };
+	const seen = new Set<string>();
+	const saved: SavedQuery[] = [];
+	for (const q of s) {
+		if (q === null || typeof q !== 'object') continue;
+		const v = q as Partial<SavedQuery>;
+		if (typeof v.name !== 'string' || typeof v.path !== 'string' || typeof v.expression !== 'string') continue;
+		const name = v.name.trim();
+		if (!name || seen.has(name)) continue;
+		seen.add(name);
+		saved.push({ name, path: v.path.trim(), expression: v.expression });
+		if (saved.length >= 100) break;
+	}
+	return { saved };
 }
 export class QuerySettingTab extends PluginSettingTab {
 	constructor(app: ConstructorParameters<typeof PluginSettingTab>[0], private owner: QueryPlugin) { super(app, owner); }

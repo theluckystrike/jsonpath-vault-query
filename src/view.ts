@@ -15,7 +15,7 @@ export class QueryView extends ItemView {
 	getViewType(): string { return VIEW_ID; }
 	getDisplayText(): string { return 'Local JSON queries'; }
 	async onOpen(): Promise<void> { this.owner.views.add(this); this.draw(); await Promise.resolve(); }
-	async onClose(): Promise<void> { this.revision++; this.owner.views.delete(this); await Promise.resolve(); }
+	async onClose(): Promise<void> { this.revision++; this.result = undefined; this.error = ''; this.contentEl?.empty(); this.owner.views.delete(this); await Promise.resolve(); }
 	clearResult(): void { this.revision++; this.result = undefined; this.error = ''; if (this.output) this.output.empty(); }
 	draw(): void {
 		const el = this.contentEl; el.empty(); el.addClass('local-json-query');
@@ -65,6 +65,7 @@ export class QueryView extends ItemView {
 	}
 	showError(e: unknown): void { this.result = undefined; this.error = errorText(e); this.renderResult(); }
 	renderResult(): void {
+		if (!this.output) return;
 		this.output.empty();
 		if (this.error) { this.output.createEl('p', { cls: 'local-json-error', text: this.error }); return; }
 		if (this.result === undefined) { this.output.createEl('p', { text: 'Choose a file and run a query to see the result.' }); return; }

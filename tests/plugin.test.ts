@@ -3,7 +3,7 @@ import { App } from 'obsidian-test-mocks/obsidian';
 import QueryPlugin from '../src/main';
 import { bindPro, resetPro } from '../src/pro';
 import { normalizeSettings } from '../src/settings';
-import { parseInput, report } from '../src/query';
+import { cellText, combineResults, parseInput, report, validateExpression } from '../src/query';
 import { QueryView } from '../src/view';
 import manifest from '../manifest.json';
 
@@ -102,5 +102,56 @@ describe('report and input fidelity', () => {
 	it('a UTF-8 byte order mark does not stop JSON or JSONL input', () => {
 		expect(parseInput('\uFEFF{"a":1}', 'a.json')).toEqual({ a: 1 });
 		expect(parseInput('\uFEFF{"a":1}\n{"a":2}', 'a.jsonl')).toEqual([{ a: 1 }, { a: 2 }]);
+	});
+	it('handles CRLF, lone CR, and per-line BOM in JSONL', () => {
+		expect(parseInput('\uFEFF{"a":1}\r\n\uFEFF{"a":2}\r{"a":3}', 'data.jsonl')).toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
+	});
+	it('guards null, non-string, and NaN/Infinity edge cases cleanly', () => {
+		expect(() => parseInput(null as unknown as string, 'a.json')).toThrow('text');
+		expect(() => parseInput('{}', null as unknown as string)).toThrow('JSON');
+		expect(() => validateExpression(null as unknown as string)).toThrow('JMESPath');
+		expect(combineResults(null as unknown as unknown[])).toEqual([]);
+		expect(cellText(Number.NaN)).toBe('NaN');
+		expect(cellText(Number.POSITIVE_INFINITY)).toBe('Infinity');
+		expect(cellText(Symbol('s'))).toBe('Symbol(s)');
+	});
+	it('normalizes Windows backslash paths and deduplicates batch paths', async () => {
+		pro(true);
+		const p = plugin({ 'dir/a.json': '[{"n":1}]', 'dir/b.json': '[{"n":2}]' });
+		await expect(p.queryFile('dir\\a.json', '[0].n')).resolves.toBe(1);
+		await expect(p.queryFiles(['dir\\a.json', ' dir/a.json ', '', 'dir\\b.json'], '@')).resolves.toEqual([{ n: 1 }, { n: 2 }]);
+		await expect(p.queryFile('   ', '@')).rejects.toThrow('JSON');
+	});
+	it('rejects control characters and trailing dots in report titles', async () => {
+		pro(true);
+		const p = plugin();
+		await expect(p.writeReport(1, 'csv', 'bad\nname')).rejects.toThrow('path characters');
+		await expect(p.writeReport(1, 'csv', 'Report.')).rejects.toThrow('path characters');
+	});
+	it('trims and deduplicates saved query settings', () => {
+		expect(normalizeSettings({
+			saved: [
+				{ name: ' Adults ', path: ' people.json ', expression: '@' },
+				{ name: 'Adults', path: 'other.json', expression: '@' },
+			],
+		})).toEqual({
+			saved: [{ name: 'Adults', path: 'people.json', expression: '@' }],
+		});
+	});
+	it('clears views and pro state on onunload and guards uninitialized view output', async () => {
+		pro(true);
+		const p = plugin();
+		const v = Object.create(QueryView.prototype) as QueryView;
+		Object.assign(v, { owner: p, revision: 0, result: [1], error: 'err', contentEl: createDiv() });
+		p.views.add(v);
+		expect(() => v.renderResult()).not.toThrow();
+		await v.onClose();
+		expect(v.result).toBeUndefined();
+		expect(v.error).toBe('');
+		expect(p.views.size).toBe(0);
+		p.views.add(v);
+		p.onunload();
+		expect(p.views.size).toBe(0);
+		expect(p.pro).toBeNull();
 	});
 });
