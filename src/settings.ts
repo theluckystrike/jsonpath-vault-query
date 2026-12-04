@@ -31,7 +31,7 @@ export class QuerySettingTab extends PluginSettingTab {
 	}
 
 	productSettingDefinitions(): SettingDefinitionItem[] {
-		return [{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'jsonpath-vault-query', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
+		return [{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'jsonpath-vault-query', surface: 'settings', detail: PRO_UI.proSummary, proFeatures: ['Run saved JMESPath queries across up to 20 chosen vault JSON and JSONL files in one batch', 'Export complete query results directly to new CSV or Markdown report files at the vault root', 'Combine multi-file array and object results automatically with safe CSV and Markdown escaping'] }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
 		{ name: 'Saved queries', desc: 'Save file and expression pairs in the query view. Up to 100 names are kept in local plugin settings.' }];
 	}
 }
